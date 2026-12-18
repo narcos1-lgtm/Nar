@@ -23,6 +23,8 @@ jobs:
           unzip -q ipc360-screen-src.zip -d ipc360-native
           mkdir -p ipc360-native/app/src/main/assets
           cp models/yolo11n_nms.onnx ipc360-native/app/src/main/assets/
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
