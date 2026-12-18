@@ -25,6 +25,8 @@ jobs:
           cp models/yolo11n_nms.onnx ipc360-native/app/src/main/assets/
       - name: Set up Android command-line tools
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
