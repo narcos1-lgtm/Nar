@@ -1,5 +1,5 @@
 # النماذج تُنزَّل بـ tools/download_models.py ولا تُرفع إلى Git
-models/
+/models/
 # بيانات التشغيل
 data/
 # مخرجات البناء
