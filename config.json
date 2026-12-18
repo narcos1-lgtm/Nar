@@ -1,0 +1,13 @@
+{
+  "det_imgsz": 640,
+  "det_conf": 0.35,
+  "plates": true,
+  "faces": true,
+  "species": true,
+  "frame_animal_scan": true,
+  "notify": true,
+  "notify_repeat_s": 120,
+  "camera_rotate": 0,
+  "camera_flip": false,
+  "camera_zoom": 1.0
+}
