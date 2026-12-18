@@ -26,8 +26,47 @@ jobs:
         run: pip install --upgrade pip && pip install buildozer "cython<3" onnx onnxruntime
       - name: Download models
         run: python tools/download_models.py
+
+      # buildozer يثبّت أحدث build-tools، وهي الآن نسخة تجريبية (38.0.0rc2) يفشل تثبيتها.
+      # لذلك نجهّز SDK بأدوات حديثة ونقبل التراخيص مسبقاً، ونجعل buildozer يختار نسخة مستقرة فقط.
+      - name: Prepare Android SDK
+        run: |
+          SDK=$HOME/.buildozer/android/platform/android-sdk
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdtools.zip -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          ln -sfn cmdline-tools/latest "$SDK/tools"
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
+      - name: Patch buildozer to skip pre-release build-tools
+        run: |
+          python - <<'EOF'
+          import buildozer.targets.android as m
+          p = m.__file__
+          s = open(p).read()
+          old = "latest_v_build_tools = sorted(available_v_build_tools)[-1]"
+          new = "latest_v_build_tools = sorted([v for v in available_v_build_tools if not v.is_prerelease] or available_v_build_tools)[-1]"
+          assert old in s, "buildozer source changed"
+          open(p, "w").write(s.replace(old, new))
+          print("patched", p)
+          EOF
+
       - name: Build APK
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer -v android debug 2>&1 | tee build.log
+      - name: Report failure
+        if: failure()
+        run: |
+          {
+            echo "## آخر 80 سطراً من سجل البناء"
+            echo '```'
+            tail -80 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -n -i -E 'error|failed|exception|traceback|not accepted|not found' build.log | tail -10 | while IFS= read -r line; do
+            echo "::error file=build.log::${line:0:900}"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: streetwatch-apk

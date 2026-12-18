@@ -1,9 +1,9 @@
 # النماذج تُنزَّل بـ tools/download_models.py ولا تُرفع إلى Git
-models/
+/models/
 # بيانات التشغيل
-data/
+/data/
 # مخرجات البناء
-bin/
+/bin/
 .buildozer/
 __pycache__/
 *.pyc

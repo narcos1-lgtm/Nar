@@ -27,6 +27,7 @@ android.archs = arm64-v8a
 android.add_gradle_dependencies = com.microsoft.onnxruntime:onnxruntime-android:1.32.0
 android.allow_backup = False
 android.logcat_filters = *:S python:D
+android.accept_sdk_license = True
 
 # لا توجد خدمة أمامية: الكاميرا لا تعمل في الخلفية على أندرويد 11+، والتطبيق يبقي الشاشة مضاءة.
 # الإشعار الدائم بالحالة يُرسل من الواجهة نفسها (sw/notifier.py → status).
