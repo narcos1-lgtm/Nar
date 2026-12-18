@@ -1,9 +1,6 @@
 name: Build Android APK
 on:
   workflow_dispatch:
-  push:
-    branches: ["main"]
-    tags: ["v*"]
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -13,61 +10,36 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install system packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libtool-bin pkg-config \
-            zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libssl-dev libbz2-dev \
-            libreadline-dev libsqlite3-dev libgdbm-dev zip unzip
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-      - name: Install build tools
-        run: pip install --upgrade pip && pip install buildozer "cython<3" onnx onnxruntime
-      - name: Download models
-        run: python tools/download_models.py
-
-      # buildozer يثبّت أحدث build-tools، وهي الآن نسخة تجريبية (38.0.0rc2) يفشل تثبيتها.
-      # لذلك نجهّز SDK بأدوات حديثة ونقبل التراخيص مسبقاً، ونجعل buildozer يختار نسخة مستقرة فقط.
-      - name: Prepare Android SDK
+      - name: Prepare original detection model
         run: |
-          SDK=$HOME/.buildozer/android/platform/android-sdk
-          mkdir -p "$SDK/cmdline-tools"
-          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q /tmp/cmdtools.zip -d "$SDK/cmdline-tools"
-          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
-          ln -sfn cmdline-tools/latest "$SDK/tools"
-          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
-      - name: Patch buildozer to skip pre-release build-tools
+          pip install onnx onnxruntime
+          python tools/download_models.py
+          test -s models/yolo11n_nms.onnx
+      - name: Prepare native IPC360 app
         run: |
-          python - <<'EOF'
-          import buildozer.targets.android as m
-          p = m.__file__
-          s = open(p).read()
-          old = "latest_v_build_tools = sorted(available_v_build_tools)[-1]"
-          new = "latest_v_build_tools = sorted([v for v in available_v_build_tools if not v.is_prerelease] or available_v_build_tools)[-1]"
-          assert old in s, "buildozer source changed"
-          open(p, "w").write(s.replace(old, new))
-          print("patched", p)
-          EOF
-
-      - name: Build APK
+          unzip -q ipc360-screen-src.zip -d ipc360-native
+          mkdir -p ipc360-native/app/src/main/assets
+          cp models/yolo11n_nms.onnx ipc360-native/app/src/main/assets/
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile and build new APK
+        run: gradle -p ipc360-native --no-daemon :app:assembleDebug
+      - name: Check APK and model
         run: |
-          set -o pipefail
-          buildozer -v android debug 2>&1 | tee build.log
-      - name: Report failure
-        if: failure()
-        run: |
-          {
-            echo "## آخر 80 سطراً من سجل البناء"
-            echo '```'
-            tail -80 build.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -n -i -E 'error|failed|exception|traceback|not accepted|not found' build.log | tail -10 | while IFS= read -r line; do
-            echo "::error file=build.log::${line:0:900}"
-          done
+          APK=ipc360-native/app/build/outputs/apk/debug/app-debug.apk
+          unzip -t "$APK"
+          unzip -l "$APK" | grep 'assets/yolo11n_nms.onnx'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libonnxruntime.so'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p deliver
+          cp "$APK" deliver/StreetWatch-IPC360-1.1.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: streetwatch-apk
-          path: bin/*.apk
+          name: StreetWatch-IPC360-1.1.0
+          path: deliver/StreetWatch-IPC360-1.1.0.apk
